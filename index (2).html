@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Virtual PC Lab</title><style>
+:root{--bg:#0f1418;--panel:#172029;--line:#26323d;--tx:#dbe4ec;--dim:#8b9bab;--amber:#e8a04a;--teal:#3cc8b4;--red:#e5604d}
+*{box-sizing:border-box}:root{color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.logo{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
+button{font:inherit;color:var(--tx);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--amber)}button:focus-visible{outline:2px solid var(--teal)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0}nav .on{border-color:var(--amber);color:var(--amber)}
+.view{display:none;flex:1;min-height:0;overflow:auto}.view.on{display:block}
+#build.on{display:flex}
+.hero{max-width:760px;margin:0 auto;padding:64px 24px 28px}
+h1{font-size:clamp(28px,4.5vw,46px);line-height:1.15;margin:0 0 16px;letter-spacing:-.5px}
+.hero p{color:var(--dim);font-size:17px;max-width:620px}
+.row{display:flex;gap:10px}.wrap{flex-wrap:wrap}
+.btn{padding:11px 20px}.btn.main{background:var(--amber);color:#1a1205;border-color:var(--amber);font-weight:600}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);max-width:1000px;margin:30px auto 40px;border:1px solid var(--line)}
+.feats div{background:var(--bg);padding:18px}.feats b{display:block;margin-bottom:4px}.feats span{color:var(--dim);font-size:14px}
+.cat-layout{display:grid;grid-template-columns:230px 1fr;height:100%}
+#cats{border-right:1px solid var(--line);padding:10px;overflow:auto}
+#cats button{display:block;width:100%;text-align:left;margin-bottom:6px}#cats .on,#items .on{border-color:var(--amber);background:#241d12}
+.cat-layout main{padding:16px 22px;overflow:auto}
+.prev{position:relative;height:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+.prev canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.prev small{position:absolute;left:10px;bottom:6px;color:var(--dim)}
+#detail h2{margin:16px 0 4px}#detail p{max-width:70ch;margin:4px 0 10px}#detail h4{margin:14px 0 4px;color:var(--amber)}
+table{border-collapse:collapse;min-width:300px}td{padding:5px 14px 5px 0;border-bottom:1px solid var(--line)}td:first-child{color:var(--dim)}
+.build-layout{display:grid;grid-template-columns:1fr 310px;width:100%;min-height:0}
+.stage{position:relative;min-height:420px}#mainCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+#tip{position:absolute;pointer-events:none;background:#000c;border:1px solid var(--line);padding:5px 9px;border-radius:5px;font-size:13px;display:none;max-width:260px}
+#toast{position:absolute;left:12px;right:60px;bottom:12px;padding:10px 14px;border-radius:6px;background:var(--panel);border-left:4px solid var(--teal);opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+#toast.show{opacity:1;transform:none}#toast.err{border-color:var(--red)}#toast.warn{border-color:var(--amber)}
+.side{border-left:1px solid var(--line);padding:6px 14px 14px;overflow:auto;background:#121a21}
+.side h3{margin:14px 0 6px;font-size:14px;color:var(--dim)}
+#stock details{margin-bottom:4px}#stock summary{cursor:pointer;padding:4px 0}
+#stock button{display:block;width:100%;text-align:left;margin:3px 0;font-size:13px;padding:5px 9px}
+#steps{padding-left:20px;margin:0}#steps li{color:var(--dim)}#steps li.done{color:var(--teal)}#steps li.done::marker{content:"✓ "}
+.chk{display:block;margin:8px 0}#power{margin:8px 0;font-size:13px;color:var(--dim)}
+#power i{display:block;height:6px;background:var(--line);border-radius:3px;margin:4px 0;overflow:hidden}#power i b{display:block;height:100%;background:var(--teal)}#power.bad i b{background:var(--red)}
+#log{font-size:12.5px;color:var(--dim);max-height:200px;overflow:auto}#log p{margin:0 0 6px}#log .e{color:var(--red)}#log .w{color:var(--amber)}#log .o{color:var(--teal)}
+@media(max-width:820px){.cat-layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}#cats{display:flex;gap:6px;overflow:auto;border:0}#cats button{width:auto;white-space:nowrap}.build-layout{grid-template-columns:1fr;grid-template-rows:60vh auto}.side{border:0;border-top:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+body:not([data-mode=lab]) .labonly{display:none}
+#boards button,#feats button{display:block;width:100%;text-align:left;margin:3px 0;font-size:13px;padding:5px 9px}
+#boards .on,#feats .on{border-color:var(--teal);background:#10302b}
+#finfo{font-size:13.5px;margin:8px 0}#finfo h4{margin:10px 0 2px;color:var(--amber)}#finfo p{margin:0 0 8px}
+.note{color:var(--dim);font-size:13px}#detail .btn{margin:6px 0}
+
+body:not([data-mode=learn]) .learnonly{display:none}
+.lessons{padding-left:20px;margin:0 0 8px;font-size:13.5px;color:var(--dim)}.lessons .done{color:var(--teal)}.lessons .cur{color:var(--amber);font-weight:600}
+#power-on{margin:6px 6px 6px 0}
+#post{position:fixed;inset:0;z-index:50;background:#000;color:#b8ffb8;padding:24px;overflow:auto;font:15px/1.55 ui-monospace,Consolas,monospace}
+#post[hidden]{display:none}#post.bad{color:#ff9a8a}#postlog{white-space:pre-wrap;margin:0 0 20px}
+#quizbox{max-width:720px;margin:0 auto;padding:30px 20px}#quizbox small{color:var(--dim)}#qo button{display:block;width:100%;text-align:left;margin:8px 0;padding:11px 14px}
+#qo .right{border-color:var(--teal);background:#10302b}#qo .wrong{border-color:var(--red);background:#331512}
+
+.help{border-radius:50%;width:32px;height:32px;padding:0;font-weight:700}
+#next{margin:8px 0 2px;padding:8px 10px;background:#241d12;border-left:3px solid var(--amber);border-radius:4px;font-size:13.5px}
+.st{display:flex;gap:4px}.st button:first-child{flex:1}#stock .st .i{width:34px;flex:none;text-align:center;padding:5px 0;color:var(--teal)}
+#stock button.bad{opacity:.45;text-decoration:line-through}
+#detail table{width:100%}#detail tr.ex td{color:var(--dim);font-size:13px;padding:0 0 8px;border-bottom:1px solid var(--line)}#detail td:first-child{width:36%;white-space:nowrap;vertical-align:top}
+#modal{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:5vh 12px}#modal[hidden]{display:none}
+.mbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:640px;width:100%;padding:18px 20px}
+#mclose{position:absolute;right:10px;top:10px;padding:3px 9px}.mbox h2{margin:0 30px 6px 0}.mbox h4{margin:12px 0 2px;color:var(--amber)}.mbox p{margin:4px 0}
+.mbox table{width:100%}.mbox td{vertical-align:top}.mbox tr.ex td{color:var(--dim);font-size:13px;padding:0 0 8px}
+@media(max-width:820px){.tools button{width:44px;height:44px}#stock button{padding:9px}}
+#conn{margin:6px 6px 6px 0}
+
+.build-layout{grid-template-columns:1fr 340px}
+body[data-mode=lab] .build-layout{grid-template-columns:1fr 430px}
+#boards button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 14px;font-size:15px;border-radius:8px}
+#boards small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}#boards .on small{color:var(--teal)}
+#feats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#feats button{margin:0;padding:10px;font-size:13.5px;min-height:46px}
+#finfo{font-size:15px;line-height:1.55;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#finfo h4{font-size:16px}#finfo #cab{margin-top:4px;padding:9px 14px}
+body[data-mode=lab] .side{padding:6px 18px 18px}
+@media(max-width:820px){.build-layout,body[data-mode=lab] .build-layout{grid-template-columns:1fr}body[data-mode=lab] .build-layout{grid-template-rows:46vh auto}#feats{grid-template-columns:1fr 1fr}#boards button{padding:14px}}
+
+</style></head>
+<body>
+<header><div class="logo"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="2" y="3" width="22" height="20" rx="3" fill="none" stroke="#e8a04a" stroke-width="2"/><rect x="8" y="9" width="10" height="8" fill="#3cc8b4"/></svg>Virtual PC Lab</div>
+<nav><button data-view="home" class="on">Главная</button><button data-view="catalog">Изучение</button><button data-view="build">Сборка</button><button data-view="lab">Лаборатория платы</button><button data-view="learn">Обучение</button><button data-view="quiz">Тест</button></nav><button id="helpbtn" class="help" title="Как пользоваться">?</button></header>
+
+<section id="home" class="view on">
+ <div class="hero"><h1>Соберите компьютер своими руками — пока он виртуальный</h1>
+ <p>Лаборатория, где каждая деталь ведёт себя как настоящая: сокеты, тип памяти, размеры и мощность проверяются по реальным характеристикам.</p>
+ <div class="row"><button class="btn main" data-go="catalog">Начать обучение</button><button class="btn" data-go="build">Перейти к сборке</button></div></div>
+ <div class="feats">
+  <div><b>3D-сборка</b><span>Вращайте корпус, приближайте камеру, перетаскивайте детали мышью или пальцем.</span></div>
+  <div><b>Реальные комплектующие</b><span>Ryzen и Core, GeForce и Radeon, платы ASUS, MSI, Gigabyte, память Kingston и Corsair, SSD Samsung, WD, Kingston.</span></div>
+  <div><b>Лаборатория материнской платы</b><span>14 элементов платы: нажмите на любой, чтобы узнать назначение, и подключите кабели питания.</span></div>
+  <div><b>Настоящая совместимость</b><span>Сокет, DDR4/DDR5, форм-фактор, длина видеокарты, охлаждение.</span></div>
+  <div><b>Запуск и POST</b><span>Кнопка «Включить компьютер» проверяет сборку и показывает экран BIOS или список ошибок с советами.</span></div>
+  <div><b>Обучение и тест</b><span>10 пошаговых заданий с объяснениями и тест с баллами и оценкой.</span></div>
+  <div><b>Расчёт мощности</b><span>Блок питания сравнивается с нагрузкой процессора и видеокарты.</span></div>
+  <div><b>Два режима</b><span>Пошаговая сборка с подсказками или свободная — как вам удобнее.</span></div>
+ </div>
+</section>
+
+<section id="catalog" class="view">
+ <div class="cat-layout"><aside id="cats"></aside>
+ <main><div class="prev"><canvas id="prevCanvas"></canvas><small>Модель вращается сама</small></div>
+ <div id="items" class="row wrap"></div><div id="detail"></div></main></div>
+</section>
+
+<section id="quiz" class="view"><div id="quizbox"></div></section>
+
+<section id="build" class="view">
+ <div class="build-layout">
+  <div class="stage"><canvas id="mainCanvas"></canvas><div id="tip"></div>
+   <div class="tools"><button id="zin" title="Приблизить">＋</button><button id="zout" title="Отдалить">−</button><button id="rst" title="Сбросить камеру">⟲</button></div>
+   <div id="toast"></div></div>
+  <aside class="side">
+   <div id="next"></div>
+   <div class="learnonly"><h3>Пошаговое обучение</h3><div id="lesson"></div></div>
+   <div class="labonly"><h3>Лаборатория платы</h3><div id="boards"></div><div id="finfo"></div><h3>Элементы платы</h3><div id="feats"></div></div>
+   <h3>Склад деталей</h3><div id="stock"></div>
+   <h3>Этапы сборки</h3><ol id="steps"></ol>
+   <label class="chk"><input type="checkbox" id="strict"> Строго по порядку</label>
+   <label class="chk"><input type="checkbox" id="auto"> Ставить деталь сразу при выборе</label>
+   <div id="power"></div>
+   <button class="btn" id="conn" title="Подключить ATX 24-pin и EPS 8-pin одним нажатием">⚡ Подключить питание</button> <button class="btn main" id="power-on">Включить компьютер</button> <button class="btn" id="clear">Начать заново</button>
+   <h3>Журнал</h3><div id="log"></div>
+  </aside>
+ </div>
+</section>
+
+<div id="modal" hidden><div class="mbox"><button id="mclose" title="Закрыть">✕</button><div id="mbody"></div></div></div>
+<div id="post" hidden><pre id="postlog"></pre><button id="postclose">Закрыть</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>
+'use strict';
+// Категории: общие сведения (назначение, принцип работы, взаимодействие) и пояснение к установке.
+const CATEGORIES=[
+{id:'motherboard',name:'Материнская плата',en:'Motherboard',purpose:'Объединяет все компоненты в одну систему и передаёт между ними данные и питание.',principle:'Печатная плата с сокетом, слотами памяти и PCIe, набором микросхем (чипсет) и VRM — преобразователем напряжения для процессора.',links:'Процессор (сокет), ОЗУ (слоты DIMM), видеокарта (PCIe), накопители (M.2/SATA), блок питания, корпус (форм-фактор).',why:'Плата — основа сборки: все остальные детали подключаются к ней.'},
+{id:'cpu',name:'Процессор',en:'CPU',purpose:'Выполняет программные инструкции — «мозг» компьютера.',principle:'Миллиарды транзисторов выполняют операции в ядрах; частота — число тактов в секунду, кэш ускоряет доступ к данным.',links:'Сокет платы, система охлаждения, оперативная память (контроллер памяти встроен в CPU).',why:'Процессор встаёт в сокет и фиксируется рычагом; контакты должны точно совпасть.'},
+{id:'paste',name:'Термопаста',en:'Thermal paste',purpose:'Заполняет микронеровности между крышкой процессора и кулером, улучшая передачу тепла.',principle:'Металл под микроскопом шероховат, а воздух в зазорах плохо проводит тепло. Паста вытесняет воздух и передаёт тепло в разы лучше.',links:'Крышка процессора (IHS) и основание кулера. Наносится каплей размером с горошину на процессор перед установкой кулера.',why:'Паста нанесена: кулер будет плотно отводить тепло от процессора.'},
+{id:'cooler',name:'Охлаждение (воздух и СЖО)',en:'Cooler',purpose:'Отводит тепло от процессора, не давая ему перегреваться и снижать частоту.',principle:'Медное основание забирает тепло через термопасту, тепловые трубки переносят его на рёбра радиатора, вентилятор обдувает их воздухом.',links:'Процессор (тепловыделение TDP), крепление вокруг сокета, корпус (высота кулера и воздушный поток).',why:'Кулер ставят после процессора: он прижимается к крышке CPU через термопасту.'},
+{id:'ram',name:'Оперативная память',en:'RAM',purpose:'Быстро хранит данные запущенных программ, пока компьютер включён.',principle:'Динамическая память (DRAM): ячейки-конденсаторы постоянно обновляются; чем выше частота и объём, тем больше данных в секунду.',links:'Материнская плата (тип DDR и слоты), процессор (контроллер памяти).',why:'Модуль фиксируется в слоте DIMM с щелчком защёлок; ключ-вырез не даёт вставить его неверно.'},
+{id:'storage',name:'Накопитель M.2 SSD',en:'Storage',purpose:'Постоянно хранит систему и файлы, даже когда питание выключено.',principle:'SSD записывает данные в флеш-ячейки без движущихся частей; HDD — магнитной головкой на вращающихся дисках.',links:'Материнская плата (M.2/SATA), блок питания (SATA-питание), корпус (отсеки).',why:'M.2-накопитель вставляется в разъём M.2 платы и закрепляется винтом.'},
+{id:'gpu',name:'Видеокарта',en:'GPU',purpose:'Строит изображение и ускоряет графику, игры, 3D и вычисления.',principle:'Тысячи простых ядер параллельно обрабатывают пиксели и вершины; результат отправляется на монитор.',links:'Слот PCIe x16 платы, блок питания (отдельные разъёмы), корпус (длина карты), охлаждение корпуса.',why:'Видеокарта вставляется в верхний слот PCIe x16 и крепится винтами к задней планке корпуса.'},
+{id:'psu',name:'Блок питания',en:'PSU',purpose:'Преобразует сетевое 220 В в низкие постоянные напряжения для всех деталей.',principle:'Выпрямляет и понижает напряжение, выдаёт линии +3,3 / +5 / +12 В; мощность должна покрывать пиковую нагрузку с запасом.',links:'Все компоненты: плата (24 pin), процессор (8 pin), видеокарта (PCIe), накопители (SATA).',why:'Блок ставится в нижний отсек корпуса, чтобы тяжёлая деталь не нагружала плату.'},
+{id:'cable',name:'Кабели питания',en:'Cables',purpose:'Передают питание от блока питания к плате и процессору.',principle:'Медные провода с разъёмами-ключами: неверно вставить разъём нельзя. ATX 24-pin питает плату, EPS 8-pin (4+4) — процессор.',links:'Блок питания (модульные гнёзда) и материнская плата (разъёмы ATX 24-pin и EPS). Подключаются в Лаборатории платы.',why:'Кабель подключён.'},
+{id:'case',name:'Компьютерный корпус',en:'Case',purpose:'Удерживает детали, защищает их и организует поток воздуха.',principle:'Металлическое шасси с монтажными отсеками, вентиляторами и фильтрами; форм-фактор определяет, какие платы поместятся.',links:'Материнская плата (форм-фактор), видеокарта (длина), кулер (высота), блок питания.',why:'Корпус — это основа, в которую всё устанавливается.'}];
+
+const PC=(id,cat,name,tech,specs)=>({id,cat,name,tech,specs});
+const NOTE='Характеристики даны по данным производителей. Размеры видеокарт зависят от модели производителя карты.';
+const COMPONENTS=[
+PC('mb-b550tuf','motherboard','ASUS TUF Gaming B550-PLUS',{socket:'AM4',ram:'DDR4',form:'ATX',chip:'B550',col:0x1c1c20,acc:0xe8a020},{Производитель:'ASUS',Сокет:'AM4','Чипсет':'AMD B550','Форм-фактор':'ATX','Память':'4 × DDR4, до 128 ГБ','M.2':'2 слота',SATA:'6 портов'}),
+PC('mb-b550m','motherboard','MSI B550M PRO-VDH WIFI',{socket:'AM4',ram:'DDR4',form:'mATX',chip:'B550',col:0x16161a,acc:0xd0342c},{Производитель:'MSI',Сокет:'AM4','Чипсет':'AMD B550','Форм-фактор':'Micro-ATX','Память':'4 × DDR4','Wi-Fi':'есть'}),
+PC('mb-b650','motherboard','Gigabyte B650 Gaming X AX',{socket:'AM5',ram:'DDR5',form:'ATX',chip:'B650',col:0x17171b,acc:0x3a7bd5},{Производитель:'Gigabyte',Сокет:'AM5','Чипсет':'AMD B650','Форм-фактор':'ATX','Память':'4 × DDR5','Wi-Fi':'есть'}),
+PC('mb-b760','motherboard','ASUS PRIME B760-PLUS',{socket:'LGA1700',ram:'DDR5',form:'ATX',chip:'B760',col:0x202226,acc:0xcfd4da},{Производитель:'ASUS',Сокет:'LGA1700','Чипсет':'Intel B760','Форм-фактор':'ATX','Память':'DDR5'}),
+PC('cpu-5600x','cpu','AMD Ryzen 5 5600X',{socket:'AM4',tdp:65,maxp:76,ram:['DDR4'],pins:true},{Производитель:'AMD',Сокет:'AM4','Ядра/потоки':'6 / 12','Частота':'3,7 – 4,6 ГГц',TDP:'65 Вт','Память':'DDR4','В комплекте':'кулер Wraith Stealth'}),
+PC('cpu-5800x','cpu','AMD Ryzen 7 5800X',{socket:'AM4',tdp:105,maxp:142,ram:['DDR4'],pins:true},{Производитель:'AMD',Сокет:'AM4','Ядра/потоки':'8 / 16','Частота':'3,8 – 4,7 ГГц',TDP:'105 Вт','Память':'DDR4','В комплекте':'кулер не входит'}),
+PC('cpu-7600','cpu','AMD Ryzen 5 7600',{socket:'AM5',tdp:65,maxp:88,igpu:1,ram:['DDR5']},{Производитель:'AMD',Сокет:'AM5','Ядра/потоки':'6 / 12','Частота':'3,8 – 5,1 ГГц',TDP:'65 Вт','Память':'DDR5','В комплекте':'кулер Wraith Stealth'}),
+PC('cpu-12400f','cpu','Intel Core i5-12400F',{socket:'LGA1700',tdp:65,maxp:117,ram:['DDR4','DDR5']},{Производитель:'Intel',Сокет:'LGA1700','Ядра/потоки':'6 / 12','Частота':'2,5 – 4,4 ГГц','Базовая мощность':'65 Вт','Память':'DDR4 или DDR5','Графика':'нет (индекс F)','В комплекте':'кулер Intel Laminar RM1'}),
+PC('cpu-13400f','cpu','Intel Core i5-13400F',{socket:'LGA1700',tdp:65,maxp:148,ram:['DDR4','DDR5']},{Производитель:'Intel',Сокет:'LGA1700','Ядра/потоки':'10 (6P+4E) / 16','Частота P-ядер':'2,5 – 4,6 ГГц','Базовая мощность':'65 Вт','Память':'DDR4 или DDR5','Графика':'нет (индекс F)'}),
+PC('cpu-12700k','cpu','Intel Core i7-12700K',{socket:'LGA1700',tdp:125,maxp:190,igpu:1,ram:['DDR4','DDR5']},{Производитель:'Intel',Сокет:'LGA1700','Ядра/потоки':'12 (8P+4E) / 20','Частота P-ядер':'3,6 – 5,0 ГГц','Базовая мощность':'125 Вт','Память':'DDR4 или DDR5','Графика':'UHD 770','В комплекте':'кулер не входит'}),
+PC('gpu-3060','gpu','NVIDIA GeForce RTX 3060',{tdp:170,psuRec:550,length:242,nv:1},{Производитель:'NVIDIA','Память':'12 ГБ GDDR6',TGP:'170 Вт','Шина':'PCIe 4.0 x16','Рекомендуемый БП':'550 Вт','Длина':'зависит от модели, ~240 мм'}),
+PC('gpu-4060','gpu','NVIDIA GeForce RTX 4060',{tdp:115,psuRec:550,length:240,nv:1},{Производитель:'NVIDIA','Память':'8 ГБ GDDR6',TGP:'115 Вт','Шина':'PCIe 4.0 x8','Рекомендуемый БП':'550 Вт','Длина':'зависит от модели, ~240 мм'}),
+PC('gpu-4070','gpu','NVIDIA GeForce RTX 4070',{tdp:200,psuRec:650,length:244,nv:1},{Производитель:'NVIDIA','Память':'12 ГБ GDDR6X',TGP:'200 Вт','Шина':'PCIe 4.0 x16','Рекомендуемый БП':'650 Вт','Длина':'зависит от модели, ~245 мм'}),
+PC('gpu-6600','gpu','AMD Radeon RX 6600',{tdp:132,psuRec:450,length:240},{Производитель:'AMD','Память':'8 ГБ GDDR6',TBP:'132 Вт','Шина':'PCIe 4.0 x8','Рекомендуемый БП':'450 Вт','Длина':'зависит от модели, ~240 мм'}),
+PC('gpu-7600','gpu','AMD Radeon RX 7600',{tdp:165,psuRec:550,length:240},{Производитель:'AMD','Память':'8 ГБ GDDR6',TBP:'165 Вт','Шина':'PCIe 4.0 x8','Рекомендуемый БП':'550 Вт','Длина':'зависит от модели, ~240 мм'}),
+PC('ram-kfb4','ram','Kingston Fury Beast DDR4',{ram:'DDR4',col:0x141416,acc:0xd0342c,mk:'KINGSTON FURY'},{Производитель:'Kingston',Тип:'DDR4','Модуль':'16 ГБ','Частота':'3200 МГц','Форм-фактор':'DIMM 288 pin'}),
+PC('ram-kfb5','ram','Kingston Fury Beast DDR5',{ram:'DDR5',col:0x141416,acc:0xd0342c,mk:'KINGSTON FURY'},{Производитель:'Kingston',Тип:'DDR5','Модуль':'16 ГБ','Частота':'5600 МГц','Форм-фактор':'DIMM 288 pin'}),
+PC('ram-cv4','ram','Corsair Vengeance LPX DDR4',{ram:'DDR4',col:0x1a1a1c,acc:0xc9ccd2,mk:'CORSAIR VENGEANCE'},{Производитель:'Corsair',Тип:'DDR4','Модуль':'16 ГБ','Частота':'3200 МГц','Форм-фактор':'DIMM 288 pin'}),
+PC('ram-cv5','ram','Corsair Vengeance DDR5',{ram:'DDR5',col:0x1a1a1c,acc:0xc9ccd2,mk:'CORSAIR VENGEANCE'},{Производитель:'Corsair',Тип:'DDR5','Модуль':'16 ГБ','Частота':'5600 МГц','Форм-фактор':'DIMM 288 pin'}),
+PC('ssd-970','storage','Samsung 970 EVO Plus 1 ТБ',{lab:'SAMSUNG 970 EVO Plus',col:'#111111',fg:'#ffffff'},{Производитель:'Samsung','Форм-фактор':'M.2 2280','Интерфейс':'PCIe 3.0 x4, NVMe','Чтение':'до 3500 МБ/с','Запись':'до 3300 МБ/с'}),
+PC('ssd-980','storage','Samsung 980 PRO 1 ТБ',{lab:'SAMSUNG 980 PRO',col:'#111111',fg:'#ffffff'},{Производитель:'Samsung','Форм-фактор':'M.2 2280','Интерфейс':'PCIe 4.0 x4, NVMe','Чтение':'до 7000 МБ/с','Запись':'до 5000 МБ/с'}),
+PC('ssd-nv2','storage','Kingston NV2 1 ТБ',{lab:'KINGSTON NV2',col:'#2a2a2e',fg:'#ffffff'},{Производитель:'Kingston','Форм-фактор':'M.2 2280','Интерфейс':'PCIe 4.0 x4, NVMe','Чтение':'до 3500 МБ/с','Запись':'до 2100 МБ/с'}),
+PC('ssd-sn580','storage','WD Blue SN580 1 ТБ',{lab:'WD_BLUE SN580',col:'#1f5fbf',fg:'#ffffff'},{Производитель:'Western Digital','Форм-фактор':'M.2 2280','Интерфейс':'PCIe 4.0 x4, NVMe','Чтение':'до 4150 МБ/с','Запись':'до 4150 МБ/с'}),
+PC('psu-rm750e','psu','Corsair RM750e',{watts:750,lab:'CORSAIR RM750e',acc:0xf2c200},{Производитель:'Corsair','Мощность':'750 Вт',Сертификат:'80 PLUS Gold','Кабели':'полностью модульные'}),
+PC('psu-pp12m','psu','be quiet! Pure Power 12 M (650 Вт)',{watts:650,lab:'Pure Power 12 M 650W',acc:0xf26522},{Производитель:'be quiet!','Мощность':'650 Вт',Сертификат:'80 PLUS Gold','Кабели':'модульные'}),
+PC('psu-a650bn','psu','MSI MAG A650BN',{watts:650,lab:'MSI MAG A650BN',acc:0xd0342c},{Производитель:'MSI','Мощность':'650 Вт',Сертификат:'80 PLUS Bronze','Кабели':'немодульные'}),
+PC('cool-wraith','cooler','AMD Wraith Stealth',{pre:1,type:'wraith',sockets:['AM4','AM5'],tdp:65,col:0x8a8d92},{Производитель:'AMD',Тип:'воздушный, нижнепрофильный',Сокеты:'AM4, AM5','Рассеивание':'до 65 Вт','Входит в комплект':'Ryzen 5 5600X, Ryzen 5 7600','Термопаста':'уже нанесена'}),
+PC('cool-laminar','cooler','Intel Laminar RM1',{pre:1,type:'wraith',sockets:['LGA1700'],tdp:65,col:0x5a5f66},{Производитель:'Intel',Тип:'воздушный, штатный',Сокеты:'LGA1700','Рассеивание':'до 65 Вт','Входит в комплект':'Core i5-12400F','Термопаста':'уже нанесена'}),
+PC('cool-ak400','cooler','DeepCool AK400',{type:'tower',sockets:['AM4','AM5','LGA1700'],tdp:220,height:155},{Производитель:'DeepCool',Тип:'башня, 120 мм',Сокеты:'AM4, AM5, LGA1700','Рассеивание':'до 220 Вт','Высота':'155 мм','Термопаста':'в комплекте — нанесите сами'}),
+PC('cool-lf3','cooler','Arctic Liquid Freezer III 240',{pre:1,type:'aio',sockets:['AM4','AM5','LGA1700'],rad:240},{Производитель:'Arctic',Тип:'СЖО, радиатор 240 мм',Сокеты:'AM4, AM5, LGA1700','Радиатор':'2 × 120 мм','Термопаста':'уже нанесена'}),
+PC('case-4000d','case','Corsair 4000D Airflow',{forms:['ATX','mATX','ITX'],maxGpu:360,maxCooler:170,maxRad:360},{Производитель:'Corsair','Форм-факторы плат':'ATX, Micro-ATX, Mini-ITX','Макс. длина GPU':'360 мм','Макс. высота кулера':'170 мм','Радиатор СЖО':'до 360 мм'}),
+PC('paste-mx4','paste','Arctic MX-4',{col:0x9a9da3},{Производитель:'Arctic',Тип:'термопаста','Теплопроводность':'8,5 Вт/(м·К)','Электропроводность':'не проводит ток'}),
+PC('paste-nth1','paste','Noctua NT-H1',{col:0xa9aaa5},{Производитель:'Noctua',Тип:'термопаста','Электропроводность':'не проводит ток'}),
+PC('paste-kryo','paste','Thermal Grizzly Kryonaut',{col:0x8d9096},{Производитель:'Thermal Grizzly',Тип:'термопаста','Теплопроводность':'12,5 Вт/(м·К)','Электропроводность':'не проводит ток'}),
+PC('cab-atx','cable','Кабель ATX 24-pin',{},{Назначение:'основное питание платы',Разъём:'24 pin (20+4)','Напряжения':'+3,3 / +5 / +12 В'}),
+PC('cab-eps','cable','Кабель EPS 8-pin (4+4)',{},{Назначение:'питание процессора',Разъём:'8 pin (4+4)','Напряжение':'+12 В'})];
+
+// 14 элементов материнской платы: координаты в системе платы (x,y — от центра, ATX 2,1 × 2,6).
+const FEATURES=[
+{id:'socket',name:'Сокет процессора',txt:'Гнездо с контактами для процессора. Рамка с рычагом прижимает CPU к контактам. Тип сокета (AM4, AM5, LGA1700) должен точно совпадать с процессором.',x:-.2,y:.6,w:.6,h:.6,d:.05,c:0x3a3d42},
+{id:'dimm',name:'Слоты оперативной памяти DIMM',txt:'Четыре слота для модулей RAM. Тип (DDR4 или DDR5) задаёт плата, ключ-вырез не даёт вставить неподходящий модуль. Для двухканального режима ставят пару модулей.',x:.78,y:.6,w:.08,h:1,d:.05,c:0x111111,rep:[4,.12]},
+{id:'pcie',name:'Слоты PCI Express',txt:'Длинный слот PCIe x16 — для видеокарты, короткие x1 — для сетевых, звуковых и других плат расширения.',x:-.45,y:-.7,w:.6,h:.1,d:.05,c:0x111111},
+{id:'m2',name:'Разъём M.2',txt:'Слот для компактных SSD NVMe формата M.2 2280. Накопитель вставляется в разъём и закрепляется винтом, работает напрямую по PCIe — быстрее SATA.',x:-.3,y:-.08,w:.72,h:.2,d:.02,c:0x2a2a2e},
+{id:'sata',name:'Разъёмы SATA',txt:'Порты SATA 6 Гбит/с для 2,5" SSD, 3,5" жёстких дисков и приводов. Данные идут по тонкому кабелю, питание — отдельным от блока питания.',x:.9,y:-.55,w:.2,h:.45,d:.05,c:0x1a1a1f},
+{id:'atx24',name:'Питание ATX 24-pin',txt:'Главный разъём питания платы: подаёт +3,3, +5 и +12 В от блока питания. Без него плата не запустится.',x:.97,y:-.12,w:.12,h:.4,d:.1,c:0xeeeeee},
+{id:'eps',name:'Питание процессора EPS 8-pin',txt:'Отдельный разъём (4+4 pin): линия +12 В для процессора через VRM. Его часто забывают подключить, и тогда ПК не стартует.',x:-.65,y:1.25,w:.3,h:.1,d:.1,c:0x222222},
+{id:'vrm',name:'Радиаторы VRM',txt:'VRM понижает 12 В до напряжения процессора. Транзисторы и дроссели греются под нагрузкой, поэтому закрыты радиатором.',x:-.8,y:.6,w:.22,h:.8,d:.1,c:'acc'},
+{id:'chipset',name:'Чипсет',txt:'Микросхема-диспетчер: даёт дополнительные линии PCIe, порты USB и SATA и связывает их с процессором. Закрыта радиатором.',x:.55,y:-.95,w:.45,h:.45,d:.08,c:'acc'},
+{id:'cmos',name:'Батарейка CMOS',txt:'Элемент CR2032: питает часы и хранит настройки BIOS, пока ПК выключен.',x:.15,y:-.5,w:.18,h:.18,d:.03,c:0xcfd4da,round:1},
+{id:'fan',name:'Разъёмы вентиляторов',txt:'4-контактные разъёмы (CPU_FAN, CHA_FAN): питание и управление оборотами по ШИМ. Кулер процессора подключают к CPU_FAN.',x:.15,y:1.22,w:.2,h:.06,d:.05,c:0xf2f2f2},
+{id:'fpanel',name:'Разъёмы передней панели',txt:'Контакты для кнопки питания, Reset и индикаторов корпуса. Кнопка Power замыкает контакты PWR_SW — так включается компьютер.',x:.65,y:-1.25,w:.35,h:.08,d:.05,c:0x1a1a1f},
+{id:'usb',name:'Разъёмы USB',txt:'Колодки USB для портов на передней панели корпуса; основные порты USB выведены на заднюю панель платы.',x:.92,y:-.98,w:.18,h:.1,d:.05,c:0x1a1a1f},
+{id:'audio',name:'Аудиоразъёмы',txt:'Аудиокодек и колодка HD Audio для передней панели корпуса; разъёмы 3,5 мм на задней панели — для колонок и микрофона.',x:-.9,y:-1,w:.25,h:.25,d:.04,c:0x222222}];
+
+// Что означают характеристики (ключ — название строки в specs).
+const GLOSS={
+'Производитель':'Компания, выпускающая деталь. От неё зависят гарантия и драйверы.',
+'Сокет':'Тип гнезда процессора: AM4 и AM5 — у AMD, LGA1700 — у Intel. У процессора и платы сокет должен совпадать, иначе процессор не встанет.',
+'Чипсет':'Набор микросхем платы: определяет, сколько будет портов USB, линий PCIe и можно ли разгонять. B550, B650 и B760 — массовые варианты среднего уровня.',
+'Форм-фактор':'Размеры и крепления. У платы: ATX (больше слотов) или Micro-ATX (компактнее) — плата должна влезть в корпус. У памяти: DIMM — длинная планка. У SSD: M.2 2280 — плата 22 × 80 мм.',
+'Память':'У платы и процессора — тип оперативной памяти (DDR4 или DDR5; они между собой несовместимы). У видеокарты — объём её собственной памяти: больше — лучше для высоких настроек.',
+'M.2':'Слоты для компактных SSD. Чем их больше, тем больше быстрых накопителей можно поставить.',
+'SATA':'Порты для 2,5" SSD и 3,5" дисков. Чем больше портов, тем больше накопителей можно подключить.',
+'Wi-Fi':'Встроенный беспроводной модуль: не нужен отдельный адаптер.',
+'Ядра/потоки':'Ядра выполняют задачи одновременно; потоки — виртуальные «половинки» ядра. Больше ядер — лучше для монтажа и многозадачности; для игр обычно хватает 6.',
+'Частота':'У процессора — тактовая частота (ГГц): сколько миллиардов тактов в секунду. Диапазон — от базовой до максимальной при нагрузке. У памяти — МГц: чем выше, тем быстрее передача данных.',
+'Частота P-ядер':'Скорость мощных ядер (P-core). Эффективные ядра (E-core) нужны для фоновых задач и работают экономнее.',
+'TDP':'Тепловыделение процессора в ваттах — на столько мощный кулер ему нужен. Это не потребление, а ориентир для охлаждения.',
+'Базовая мощность':'Мощность процессора Intel при штатной нагрузке. Под пиковой он потребляет заметно больше — это учитывается при выборе блока питания.',
+'Графика':'Встроенное видеоядро. Если его нет (индекс F), нужна отдельная видеокарта, иначе не будет изображения.',
+'В комплекте':'Что идёт в коробке. Если кулера нет, его нужно купить отдельно.',
+'Входит в комплект':'С какими процессорами этот кулер поставляется в коробке.',
+'TGP':'Энергопотребление видеокарты в ваттах (NVIDIA). Чем больше, тем мощнее блок питания и охлаждение нужны.',
+'TBP':'Энергопотребление видеокарты в ваттах (AMD). Чем больше, тем мощнее блок питания и охлаждение нужны.',
+'Шина':'Как карта подключается к плате. PCIe x16 — полная скорость, x8 — вдвое уже (для таких карт этого достаточно). 4.0 — поколение шины: на старых платах работает, но может быть медленнее.',
+'Рекомендуемый БП':'Минимальная мощность блока питания по рекомендации производителя видеокарты — у лаборатории это нижняя граница расчёта.',
+'Длина':'Длина карты. Корпус имеет предел длины видеокарты — она не должна его превышать.',
+'Модуль':'Объём одного модуля памяти. Модули ставят парами для двухканального режима — это быстрее.',
+'Тип':'Вид детали или стандарт: например, DDR4/DDR5 у памяти, башня, СЖО или штатный у кулера, SSD или HDD у накопителя.',
+'Объём':'Сколько данных помещается на накопителе.',
+'Интерфейс':'Как накопитель связан с платой. PCIe 3.0/4.0 x4 NVMe — самые быстрые; 4.0 вдвое быстрее 3.0 при поддержке платой.',
+'Чтение':'Максимальная скорость чтения в МБ/с: влияет на загрузку системы и программ. Чем больше, тем лучше.',
+'Запись':'Максимальная скорость записи в МБ/с: важна при копировании больших файлов.',
+'Скорость':'Скорость вращения дисков: больше оборотов — быстрее доступ к данным.',
+'Мощность':'Сколько ватт блок питания способен отдавать. Должна покрывать пиковую нагрузку процессора и видеокарты с запасом.',
+'Сертификат':'80 PLUS — КПД блока: Bronze ≥ 85 %, Gold ≥ 90 %. Чем выше, тем меньше энергии уходит в тепло и тише вентилятор.',
+'Кабели':'Модульные — отключаются от блока, аккуратнее и удобнее; немодульные — приварены.',
+'Сокеты':'С какими сокетами процессоров совместимо крепление кулера. Должен быть и сокет вашей платы.',
+'Рассеивание':'Сколько тепла в ваттах кулер способен отвести. Должно быть не меньше TDP процессора.',
+'Высота':'Высота кулера: он не должен быть выше предела корпуса, иначе не закроется боковая крышка.',
+'Радиатор':'Размер радиатора СЖО: 240 мм — два вентилятора по 120 мм. Корпус должен поддерживать этот размер.',
+'Форм-факторы плат':'Какие платы помещаются в корпус.',
+'Макс. длина GPU':'Самая длинная видеокарта, которая поместится в корпус.',
+'Макс. высота кулера':'Самый высокий башенный кулер, который поместится в корпус.',
+'Радиатор СЖО':'Самый большой радиатор жидкостного охлаждения, который поддерживает корпус.',
+'Термопаста':'Нужно ли наносить пасту самому: «уже нанесена» — шаг не нужен; «нанесите сами» — выдавите каплю на процессор перед установкой кулера.',
+'Теплопроводность':'Насколько хорошо паста передаёт тепло, Вт/(м·К). Чем выше, тем лучше, но разница между хорошими пастами обычно небольшая.',
+'Электропроводность':'Эти пасты не проводят ток, поэтому случайная капля на плате не вызовет замыкания.',
+'Назначение':'Для чего нужен кабель.','Разъём':'Число контактов в разъёме. Ключи не позволяют вставить его неправильно.',
+'Напряжения':'Линии питания, которые передаёт кабель.','Напряжение':'Линия питания, которую передаёт кабель.'};
+// Для чего подходит конкретная модель.
+const USE={
+'mb-b550tuf':'Игровая плата ATX для Ryzen на AM4 с памятью DDR4: много разъёмов и запас для расширения.',
+'mb-b550m':'Компактная и недорогая плата для Ryzen на AM4: для небольших корпусов и бюджетных сборок.',
+'mb-b650':'Плата для современных Ryzen на AM5 с памятью DDR5 — задел на будущие процессоры.',
+'mb-b760':'Плата для Intel 12–13 поколений на LGA1700 с памятью DDR5.',
+'cpu-5600x':'Недорогой процессор для игр и работы на AM4; 6 ядер хватает большинству игр.',
+'cpu-5800x':'8 ядер для игр, монтажа и многозадачности на AM4; кулер нужно купить отдельно.',
+'cpu-7600':'Современный процессор на AM5 с памятью DDR5 и встроенной графикой.',
+'cpu-12400f':'Недорогой игровой процессор Intel; видеокарта обязательна: встроенной графики нет.',
+'cpu-13400f':'Больше ядер, чем у 12400F, за счёт энергоэффективных ядер; видеокарта обязательна.',
+'cpu-12700k':'Мощный процессор для игр и работы; буква K — можно разгонять; кулер покупается отдельно.',
+'gpu-3060':'Игры в Full HD; запас видеопамяти 12 ГБ пригодится в тяжёлых проектах.',
+'gpu-4060':'Экономичная карта для игр в Full HD с технологией DLSS 3.',
+'gpu-4070':'Игры в QHD (1440p) и на высоких настройках.',
+'gpu-6600':'Бюджетная карта AMD для Full HD с невысоким энергопотреблением.',
+'gpu-7600':'Карта AMD для Full HD на архитектуре RDNA 3.',
+'ram-kfb4':'Стандартная память DDR4 для платформы AM4 и плат Intel под DDR4.',
+'ram-kfb5':'Память DDR5 для AM5 и плат Intel под DDR5.',
+'ram-cv4':'Память DDR4 с низким радиатором (LPX): не мешает большим кулерам.',
+'ram-cv5':'Память DDR5 для AM5 и плат Intel под DDR5.',
+'ssd-970':'Надёжный NVMe SSD для системы и программ (PCIe 3.0).',
+'ssd-980':'Один из самых быстрых SSD (PCIe 4.0): для системы, игр и больших файлов.',
+'ssd-nv2':'Доступный NVMe SSD для системы и игр.',
+'ssd-sn580':'Недорогой SSD PCIe 4.0 с хорошей скоростью.',
+'psu-rm750e':'Для ПК с мощной видеокартой; модульные кабели упрощают сборку.',
+'psu-pp12m':'Модульный блок для ПК среднего уровня, рассчитан на тихую работу.',
+'psu-a650bn':'Бюджетный блок для ПК среднего уровня; кабели несъёмные.',
+'cool-wraith':'Штатный кулер для процессоров до 65 Вт; для горячих моделей не подходит.',
+'cool-laminar':'Штатный кулер Intel для процессоров до 65 Вт.',
+'cool-ak400':'Недорогая башня для мощных процессоров вроде 5800X и i7-12700K.',
+'cool-lf3':'Жидкостное охлаждение: тепло уходит по трубкам к радиатору с двумя вентиляторами.',
+'case-4000d':'Корпус с хорошей вентиляцией (сетчатая передняя панель) для плат до ATX.',
+'paste-mx4':'Недорогая проверенная паста для большинства процессоров.',
+'paste-nth1':'Популярная универсальная паста, удобная для новичков.',
+'paste-kryo':'Паста с высокой теплопроводностью — для мощных и горячих процессоров.',
+'cab-atx':'Подключается от блока питания к 24-контактному разъёму платы.',
+'cab-eps':'Подключается от блока питания к 8-контактному разъёму у процессора.'};
+
+</script><script>
+'use strict';
+// Проверка совместимости по реальным характеристикам (поле tech у каждой детали).
+const Compat={
+ ORDER:['motherboard','cpu','paste','cooler','ram','storage','gpu','psu'],
+ DEPS:{paste:['motherboard','cpu'],cpu:['motherboard'],cooler:['motherboard','cpu'],ram:['motherboard'],gpu:['motherboard'],storage:['motherboard']},
+ name:c=>CATEGORIES.find(x=>x.id===c).name,
+ get:(inst,cat)=>Object.values(inst).filter(i=>i.cat===cat),
+ theCase:()=>COMPONENTS.find(i=>i.cat==='case'),
+ check(item,inst,strict){
+  const has=c=>Compat.get(inst,c)[0],bad=m=>({ok:false,msg:m}),t=item.tech;
+  const miss=(Compat.DEPS[item.cat]||[]).find(c=>!has(c));
+  if(miss)return bad(`«${item.name}» нельзя установить: сначала установите: ${Compat.name(miss)} — деталь крепится именно к ней.`);
+  if(strict){const m=Compat.ORDER.slice(0,Compat.ORDER.indexOf(item.cat)).find(c=>!has(c)&&!(c==='paste'&&t.pre));
+   if(m)return bad(`Включён режим «Строго по порядку». Пропущен этап: ${Compat.name(m)}. Снимите галочку для свободной сборки.`);}
+  const mb=has('motherboard'),cpu=has('cpu'),cs=Compat.theCase().tech;
+  if(item.cat==='motherboard'&&!cs.forms.includes(t.form))return bad(`Плата формата ${t.form} не помещается в корпус (он рассчитан на ${cs.forms.join(', ')}).`);
+  if(item.cat==='cpu'){
+   if(t.socket!==mb.tech.socket)return bad(`Сокет процессора ${t.socket} не совпадает с сокетом платы ${mb.tech.socket}: число и расположение контактов разные, процессор не встанет.`);
+   if(!t.ram.includes(mb.tech.ram))return bad(`Процессор поддерживает только ${t.ram.join('/')}, а плата рассчитана на ${mb.tech.ram}.`);}
+  if(item.cat==='cooler'){
+   if(!t.pre&&!has('paste'))return bad(`Нанесите термопасту на процессор: у кулера «${item.name}» она не нанесена. Возьмите пасту на складе и поставьте её на крышку процессора.`);
+   if(!t.sockets.includes(mb.tech.socket))return bad(`Крепление кулера не поддерживает сокет ${mb.tech.socket} (подходит: ${t.sockets.join(', ')}).`);
+   if(t.tdp&&t.tdp<cpu.tech.tdp)return bad(`Кулер рассчитан на ${t.tdp} Вт, а процессор имеет TDP ${cpu.tech.tdp} Вт — будет перегрев.`);
+   if(t.height&&t.height>cs.maxCooler)return bad(`Кулер высотой ${t.height} мм не влезет в корпус (максимум ${cs.maxCooler} мм).`);
+   if(t.rad&&t.rad>cs.maxRad)return bad(`Радиатор ${t.rad} мм не поддерживается корпусом (максимум ${cs.maxRad} мм).`);}
+  if(item.cat==='ram'&&t.ram!==mb.tech.ram)return bad(`${t.ram} несовместима со слотами платы (${mb.tech.ram}): отличаются расположение выреза-ключа, напряжение и протокол.`);
+  if(item.cat==='gpu'&&t.length>cs.maxGpu)return bad(`Видеокарта длиной ${t.length} мм не влезет в корпус (максимум ${cs.maxGpu} мм).`);
+  return {ok:true,msg:`Верно! ${CATEGORIES.find(x=>x.id===item.cat).why}`};
+ },
+ // Нужная мощность БП: пиковая нагрузка CPU+GPU+100 Вт на остальное с запасом 20 %, но не меньше рекомендации производителя GPU.
+ power(inst){
+  const cpu=Compat.get(inst,'cpu')[0],gpu=Compat.get(inst,'gpu')[0],psu=Compat.get(inst,'psu')[0];
+  const load=(cpu?cpu.tech.maxp:0)+(gpu?gpu.tech.tdp:0)+100;
+  const need=Math.max(Math.round(load*1.2),gpu?gpu.tech.psuRec:0);
+  return {load,need,have:psu?psu.tech.watts:0,psu:!!psu,ok:!psu||psu.tech.watts>=need};
+ }};
+
+</script>
+<script>
+'use strict';
+// Места установки (мировые координаты). Корпус открыт со стороны +z, плата лежит на задней стенке.
+const OFF=[0.3,0.7,-0.85]; // центр материнской платы
+const SLOTS=[
+ {id:'motherboard',type:'motherboard',label:'Место материнской платы',pos:OFF,size:[2.1,2.6,0.08]},
+ {id:'cpu',type:'cpu',label:'Сокет процессора',pos:[0.1,1.3,-0.78],size:[0.5,0.5,0.06]},
+ {id:'paste',type:'paste',label:'Крышка процессора (место для термопасты)',pos:[0.1,1.3,-0.735],size:[0.3,0.3,0.02]},
+ {id:'cooler',type:'cooler',label:'Место кулера над процессором',pos:[0.1,1.3,-0.4],size:[1,1,0.7]},
+ ...[0,1,2,3].map(i=>({id:'ram'+(i+1),type:'ram',label:'Слот DIMM '+(i+1),pos:[0.9+i*.12,1.3,-0.63],size:[0.08,1,0.35]})),
+ {id:'m2',type:'storage',label:'Разъём M.2',pos:[0,0.62,-0.78],size:[0.72,0.2,0.04]},
+ {id:'gpu',type:'gpu',label:'Слот PCIe x16',pos:[0.2,0,-0.36],size:[2,0.45,0.9]},
+ {id:'psu',type:'psu',label:'Отсек блока питания',pos:[0.2,-2,-0.3],size:[1.6,0.8,0.9]}];
+const CABLES={atx24:{end:[1.27,0.58,-0.7],mid:[1.6,-0.7,-0.5],r:.06,pl:[.14,.4,.12]},eps:{end:[-0.35,1.95,-0.7],mid:[-1.5,0.6,-0.5],r:.04,pl:[.32,.12,.12]}};
+
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.3},o));
+const box=(w,h,d,c,x=0,y=0,z=0,o)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,o));m.position.set(x,y,z);return m;};
+const cyl=(r,h,c,x=0,y=0,z=0,alongZ)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),mat(c));m.position.set(x,y,z);if(alongZ)m.rotation.x=Math.PI/2;return m;};
+// Плоская надпись (canvas-текстура). rot — текст вдоль высоты.
+function label(text,w,h,bg,fg,fs,rot){const c=document.createElement('canvas');c.width=256;c.height=Math.max(32,Math.round(256*h/w));
+ const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);x.fillStyle=fg;x.font=`bold ${fs||30}px Arial`;x.textAlign='center';x.textBaseline='middle';
+ x.translate(c.width/2,c.height/2);if(rot)x.rotate(-Math.PI/2);x.fillText(text,0,0);
+ return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));}
+// Контактная сторона процессора: ножки (PGA) или контактные площадки (LGA).
+function pads(pins){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#2d6b3f';x.fillRect(0,0,128,128);x.fillStyle='#d4a838';
+ for(let i=6;i<122;i+=7)for(let j=6;j<122;j+=7){if(pins){x.beginPath();x.arc(i,j,2.2,0,6.3);x.fill();}else x.fillRect(i-2,j-2,4,4);}
+ return new THREE.Mesh(new THREE.PlaneGeometry(.5,.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));}
+function fan(r,col){const f=new THREE.Group();f.add(cyl(r*.28,.03,0x333333));
+ for(let i=0;i<7;i++){const an=i*Math.PI*2/7,b=box(r*.7,.012,r*.26,col||0x2a2a2e);b.position.set(Math.cos(an)*r*.55,0,Math.sin(an)*r*.55);b.rotation.y=-an;f.add(b);}return f;}
+const fy=(f,H)=>Math.max(f.y,1.3-H+f.h/2+.02); // не даём элементу выйти за нижний край платы (mATX короче)
+const GOLD=0xd4a838;
+
+// 3D-модель детали: начало координат — центр, ориентация совпадает с местом установки.
+function buildPart(item){
+ const g=new THREE.Group(),a=(...m)=>m.forEach(x=>g.add(x)),t=item.tech;
+ switch(item.cat){
+  case 'motherboard':{const H=t.form==='mATX'?2.5:2.6;
+   a(box(2.1,H,.08,t.col,0,1.3-H/2,0),box(.1,1.2,.36,0xb5b9bf,-1,.55,.2));
+   FEATURES.forEach(f=>{const y=fy(f,H),c=f.c==='acc'?t.acc:f.c,n=f.rep?f.rep[0]:1;
+    for(let i=0;i<n;i++){const x=f.x+(f.rep?f.rep[1]*(i-1.5):0),z=.04+f.d/2;
+     const m=f.round?cyl(f.w/2,f.d,c,x,y,z,true):box(f.w,f.h,f.d,c,x,y,z);a(m);}});
+   a(box(.44,.44,.02,0x8a8d92,-.2,.6,.1),cyl(.015,.55,0xc0c4c9,.12,.6,.11));       // рамка и рычаг сокета
+   for(let i=0;i<5;i++)a(box(.2,.012,.1,0x2a2a2e,-.8,.3+i*.12,.17));                 // рёбра радиатора VRM
+   a(box(.3,.07,.05,0x111111,-.1,-1,.065));
+   const cs=FEATURES.find(f=>f.id==='chipset'),lb=label(t.chip,.34,.12,'#1a1a1d','#cfd4da',44);lb.position.set(cs.x,fy(cs,H),.125);a(lb);break;}
+  case 'cpu':{a(box(.5,.5,.03,0x2d6b3f));const p=pads(t.pins);p.rotation.y=Math.PI;p.position.z=-.0166;a(p);
+   a(box(.42,.42,.025,0xc9ccd2,0,0,.028,{metalness:.9,roughness:.3}),box(.05,.05,.03,GOLD,-.21,-.21,.03));
+   const lb=label(item.name.replace(/^(AMD|Intel) /,'').replace('Core ',''),.38,.14,'#c9ccd2','#222',30);lb.position.z=.0412;a(lb);break;}
+  case 'cooler':
+   if(t.type==='aio'){a(box(.55,.55,.28,0x1d1e22,0,0,-.05),cyl(.2,.03,0x3a3d42,0,0,.1,true),cyl(.05,1,0x111111,-.12,.55,-.05),cyl(.05,1,0x111111,.12,.55,-.05),
+    box(2,.26,.5,0x2a2c30,0,1.05,-.1),box(1.9,.2,.45,0x9aa0a8,0,1.05,-.1));
+    [-.5,.5].forEach(x=>{const f=fan(.4);f.position.set(x,.88,-.1);a(f);});}
+   else if(t.type==='wraith'){a(cyl(.42,.2,t.col,0,0,-.05,true),cyl(.4,.05,0x1d1e22,0,0,.07,true));const f=fan(.38);f.rotation.x=Math.PI/2;f.position.z=.1;a(f);}
+   else{a(box(.5,.5,.06,0xb87333,0,0,-.2));for(let i=0;i<10;i++)a(box(.8,.9,.015,0x9aa0a8,0,.1,-.15+i*.03));
+    for(let i=0;i<4;i++)a(cyl(.03,.8,0xb87333,-.27+i*.18,0,-.17));a(box(.82,.92,.02,0x1d1e22,0,.1,.14));
+    a(cyl(.4,.05,0x1d1e22,0,.1,.2,true));const f=fan(.37);f.rotation.x=Math.PI/2;f.position.set(0,.1,.23);a(f);}
+   break;
+  case 'paste':a(cyl(.15,.02,t.col,0,0,0,true),cyl(.09,.026,0xc4c7cc,0,0,0,true));break;
+  case 'ram':a(box(.03,1,.3,0x1d4d32),box(.035,.95,.01,GOLD,0,0,-.165),box(.03,.92,.26,t.col,.03,.03,.01),box(.03,.92,.26,t.col,-.03,.03,.01),box(.075,.92,.012,t.acc,0,.03,.15));
+   {const lb=label(t.mk,.24,.85,'#1d1d20','#e8e8e8',26,true);lb.rotation.y=Math.PI/2;lb.position.set(.0466,.03,.01);a(lb);}break;
+  case 'gpu':{const nv=t.nv,acc=nv?0x76b900:0xed1c24;
+   a(box(2,.04,.9,0x2a2c30,0,.2,0),box(1.9,.02,.8,0x1d4d32,0,.14,0),box(2,.25,.9,0x15161a,0,-.1,0),box(.76,.02,.05,GOLD,-.35,.14,-.46),
+    box(.04,.44,.9,0xb0b5bb,-1.02,0,0),box(.18,.12,.1,0x111111,.8,.14,.43),box(2,.03,.01,acc,0,-.1,.455));
+   [-.5,.5].forEach(x=>{const f=fan(.36,0x333338);f.position.set(x,-.235,0);a(f);});
+   [.12,0,-.12].forEach(z=>a(box(.03,.08,.1,0x111111,-1.045,0,z)));
+   const lb=label(item.name.replace(/^(NVIDIA|AMD) /,''),1.2,.2,nv?'#15161a':'#1a1214','#e8e8e8',26);lb.position.set(.1,-.02,.4565);a(lb);break;}
+  case 'psu':a(box(1.6,.8,.9,0x1b1c1f),cyl(.34,.02,0x2c2f34,0,-.405,0),cyl(.24,.02,0x1b1c1f,0,-.41,0),cyl(.08,.02,0x2c2f34,0,-.415,0),box(1.6,.04,.01,t.acc,0,.3,.455));
+   {const lb=label(t.lab,1.3,.25,'#1b1c1f','#e8e8e8',28);lb.position.set(0,0,.4565);a(lb);}
+   [-.25,0,.25].forEach(z=>{const m=cyl(.05,.3,0x111111,-.95,.1,z);m.rotation.z=Math.PI/2;a(m,box(.1,.12,.1,0xe0e0e0,-1.12,.1,z));});break;
+  case 'storage':a(box(.68,.2,.02,0x1d4d32),box(.04,.19,.022,GOLD,-.34,0,0),box(.14,.12,.015,0x111111,.2,0,.017),box(.14,.12,.015,0x111111,.0,0,.017),box(.1,.1,.015,0x222233,-.18,0,.017));
+   {const lb=label(t.lab,.5,.17,t.col,t.fg,22);lb.position.z=.0262;a(lb);}break;
+  case 'cable':{const m=cyl(.06,1,0x111111,.4,0,0);m.rotation.z=Math.PI/2;a(m,box(.3,.4,.15,0xeeeeee,-.1,0,0));break;}
+  case 'case':return buildCase();
+ }
+ g.userData={isPart:true,item,slotId:null};return g;
+}
+function buildCase(){
+ const g=new THREE.Group(),c=0x3a4651;
+ g.add(box(4,5,.08,c,0,0,-.95),box(4,.08,2,c,0,-2.5,0),box(4,.08,2,c,0,2.5,0),box(.08,5,2,c,-2,0,0),box(.08,5,2,c,2,0,0));
+ [.9,-.3].forEach(y=>{const f=fan(.5,0x2a2a2e);f.rotation.z=Math.PI/2;f.position.set(-1.9,y,0);g.add(f);}); // передние вентиляторы
+ return g;
+}
+const rootOf=o=>{while(o&&!o.userData.isPart)o=o.parent;return o;};
+
+const Scene3D=(()=>{
+ let R,scene,cam,canvas,H={},parts=[],slotMeshes=[],active=null,running=false,drag=null,rot=null,labMode=false,caseG,gridG,hot,boardItem=null,sel=null;
+ let ray,m2,plane,hit,off,tgt; // создаются в init: к моменту загрузки скрипта Three.js может быть ещё недоступен
+ let th=.55,ph=1.3,rad=11;
+ function setCam(){cam.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt);}
+ function aim(e){const r=canvas.getBoundingClientRect();m2.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(m2,cam);}
+ function pick(e){aim(e);const h=ray.intersectObjects(parts,true);return h.length?rootOf(h[0].object):null;}
+ function init(cv,hooks){
+  ray=new THREE.Raycaster();m2=new THREE.Vector2();plane=new THREE.Plane();hit=new THREE.Vector3();off=new THREE.Vector3();tgt=new THREE.Vector3();
+  canvas=cv;H=hooks;try{R=new THREE.WebGLRenderer({canvas,antialias:true});}catch(e){R=new THREE.WebGLRenderer({canvas});} // без сглаживания — для слабых телефонов
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x0f1418);cam=new THREE.PerspectiveCamera(45,1,.1,100);
+  scene.add(new THREE.AmbientLight(0xffffff,.6));const d=new THREE.DirectionalLight(0xffffff,.9);d.position.set(4,8,8);scene.add(d);
+  const p=new THREE.PointLight(0x3cc8b4,.6,30);p.position.set(-5,2,6);scene.add(p);
+  caseG=buildCase();gridG=new THREE.GridHelper(16,16,0x26323d,0x1a232b);gridG.position.y=-2.55;scene.add(caseG,gridG);
+  hot=new THREE.Group();scene.add(hot);
+  SLOTS.forEach(s=>{const m=new THREE.Mesh(new THREE.BoxGeometry(...s.size),new THREE.MeshBasicMaterial({color:0x3cc8b4,transparent:true,opacity:.25,depthWrite:false}));
+   m.position.set(...s.pos);m.visible=false;m.userData.slot=s;scene.add(m);slotMeshes.push(m);});
+  setCam();
+  const ptr=new Map();let pinch=0,mv=0,sx=0,sy=0;
+  const lift=e=>{ptr.delete(e.pointerId);if(drag){const d=drag;drag=null;canvas.style.cursor='grab';if(mv<6)H.onClick(d);else H.onDrop(d);}rot=null;pinch=0;};
+  canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
+   if(ptr.size===2){drag=null;rot=null;const[a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);return;} // два пальца — масштаб
+   mv=0;sx=e.clientX;sy=e.clientY;const p=pick(e);
+   if(p&&!p.userData.slotId){drag=p;cam.getWorldDirection(hit);plane.setFromNormalAndCoplanarPoint(hit,p.position);
+    ray.ray.intersectPlane(plane,hit);off.copy(p.position).sub(hit);active=p.userData.item.cat;p.userData.from=null;canvas.style.cursor='grabbing';H.onPick&&H.onPick(p);return;}
+   if(!p&&labMode&&hot.visible){const h=ray.intersectObjects(hot.children);if(h.length){H.onHotspot(h[0].object.userData.fid);return;}}
+   rot={x:e.clientX,y:e.clientY};});
+  canvas.addEventListener('pointermove',e=>{
+   if(ptr.has(e.pointerId))ptr.set(e.pointerId,[e.clientX,e.clientY]);
+   if(ptr.size===2){const[a,b]=[...ptr.values()],nd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&nd)zoom(pinch/nd);pinch=nd;return;}
+   mv=Math.max(mv,Math.hypot(e.clientX-sx,e.clientY-sy));
+   if(drag){if(mv<6)return;aim(e);if(ray.ray.intersectPlane(plane,hit))drag.position.copy(hit).add(off);} // малое смещение — это клик, не перетаскивание
+   else if(rot){th-=(e.clientX-rot.x)*.008;ph=Math.min(Math.PI-.2,Math.max(.2,ph-(e.clientY-rot.y)*.008));rot={x:e.clientX,y:e.clientY};setCam();}
+   else{const p=pick(e);canvas.style.cursor=p&&!p.userData.slotId?'grab':'default';H.onHover(p&&p.userData.item,e.clientX,e.clientY,p&&!!p.userData.slotId);}});
+  canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
+  addEventListener('keydown',e=>{if(!running||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+   const k=e.key;if(k==='ArrowLeft')th-=.12;else if(k==='ArrowRight')th+=.12;else if(k==='ArrowUp')ph=Math.max(.2,ph-.12);else if(k==='ArrowDown')ph=Math.min(Math.PI-.2,ph+.12);
+   else if(k==='+'||k==='=')zoom(.9);else if(k==='-')zoom(1.1);else if(k==='r'||k==='R')reset();else return;setCam();e.preventDefault();});
+  canvas.addEventListener('dblclick',e=>{const p=pick(e);if(p)H.onRemove(p);});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9);},{passive:false});
+  new ResizeObserver(resize).observe(canvas.parentElement);
+ }
+ // Расстояние от детали до места поперёк луча камеры (деталь двигается по плоскости экрана, глубина не учитывается).
+ function dist(p,pos){const n=cam.getWorldDirection(new THREE.Vector3()),v=new THREE.Vector3(...pos).sub(p.position);return v.sub(n.multiplyScalar(v.dot(n))).length();}
+ function zoom(k){rad=Math.min(18,Math.max(labMode?2:4,rad*k));setCam();}
+ function reset(){th=labMode?.3:.55;ph=labMode?1.35:1.3;rad=labMode?5.5:11;setCam();}
+ function lab(on){labMode=on;caseG.visible=gridG.visible=!on;tgt.set(...(on?OFF:[0,0,0]));reset();hot.visible=on&&!!boardItem;layoutBench();}
+ function resize(){const r=canvas.parentElement.getBoundingClientRect();if(!r.width)return;R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+ function layoutBench(){let i=0;parts.forEach(p=>{if(!p.userData.slotId)p.position.set(labMode?2.9:3.9,2.3-i++*(labMode?.8:1.05),.8);});}
+ function add(item){const p=buildPart(item);parts.push(p);scene.add(p);layoutBench();active=item.cat;return p;}
+ function remove(p){parts.splice(parts.indexOf(p),1);scene.remove(p);layoutBench();}
+ // Установка с анимацией: деталь плавно «заезжает» в слот.
+ function snap(p,slot){p.userData.from=p.position.clone();p.userData.t0=performance.now();p.position.set(...slot.pos);p.userData.to=p.position.clone();p.userData.slotId=slot.id;}
+ function unsnap(p){p.userData.slotId=null;layoutBench();}
+ function flash(p){const set=v=>p.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(v);});set(0xaa1111);setTimeout(()=>set(0),600);}
+ // Точки-маркеры 14 элементов платы (в лаборатории).
+ function setBoard(item){if(item===boardItem)return;boardItem=item;scene.remove(hot);hot=new THREE.Group();scene.add(hot);
+  if(item){const Hh=item.tech.form==='mATX'?2.5:2.6;FEATURES.forEach(f=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0xe8a04a,depthTest:false,transparent:true}));
+   m.position.set(OFF[0]+f.x,OFF[1]+fy(f,Hh),OFF[2]+.04+f.d+.06);m.renderOrder=10;m.userData={fid:f.id,ph:Math.random()*6};hot.add(m);});}
+  hot.visible=labMode&&!!item;selectHot(sel);}
+ function selectHot(id){sel=id;hot.children.forEach(m=>m.material.color.setHex(m.userData.fid===id?0x3cc8b4:0xe8a04a));}
+ function cable(id,on){const c=CABLES[id];if(c.m){scene.remove(c.m);c.m=null;}if(!on)return;
+  const cv=new THREE.CatmullRomCurve3([new THREE.Vector3(.8,-1.6,-.3),new THREE.Vector3(...c.mid),new THREE.Vector3(...c.end)]);
+  const gm=new THREE.TubeGeometry(cv,40,c.r,6,false);c.m=new THREE.Mesh(gm,mat(0x161616));c.n=gm.index.count;c.t0=performance.now();gm.setDrawRange(0,0);
+  c.m.add(box(...c.pl,0xeeeeee,...c.end.map((v,i)=>v)));c.m.children[0].position.set(...c.end);scene.add(c.m);}
+ function loop(t){if(!running)return;requestAnimationFrame(loop);
+  const used=new Set(parts.map(p=>p.userData.slotId));
+  slotMeshes.forEach(m=>{m.visible=m.userData.slot.type===active&&!used.has(m.userData.slot.id);m.material.opacity=.2+.15*Math.sin(t/250);if(drag&&m.visible&&dist(drag,m.userData.slot.pos)<2)m.material.opacity=.7;});
+  hot.children.forEach(h=>h.scale.setScalar(1+.25*Math.sin(t/300+h.userData.ph)));
+  parts.forEach(p=>{const u=p.userData;if(u.from){const k=(performance.now()-u.t0)/400;if(k>=1){p.position.copy(u.to);u.from=null;}else{const e=1-Math.pow(1-k,3);p.position.lerpVectors(u.from,u.to,e);p.position.z+=.35*Math.sin(Math.PI*e);}}});
+  Object.values(CABLES).forEach(c=>{if(c.m){const k=Math.min(1,(performance.now()-c.t0)/700);c.m.geometry.setDrawRange(0,Math.floor(c.n*k/3)*3);}});
+  R.render(scene,cam);}
+ return {init,dist,add,remove,snap,unsnap,flash,zoom,reset,resize,lab,setBoard,selectHot,cable,layoutBench,parts:()=>parts,
+  start(){if(!running){running=true;resize();requestAnimationFrame(loop);}},stop(){running=false;}};
+})();
+
+// Просмотр детали в каталоге: автовращение, поворот перетаскиванием, масштаб колесом.
+const Preview=(()=>{let R,sc,cam,cv,obj,run=false,dr=null;
+ function init(c){cv=c;R=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+  sc=new THREE.Scene();cam=new THREE.PerspectiveCamera(40,1,.1,50);cam.position.set(0,1.2,5.5);cam.lookAt(0,0,0);
+  sc.add(new THREE.AmbientLight(0xffffff,.7));const d=new THREE.DirectionalLight(0xffffff,1);d.position.set(3,5,5);sc.add(d);
+  c.addEventListener('pointerdown',e=>{dr={x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId);});
+  c.addEventListener('pointermove',e=>{if(dr&&obj){obj.rotation.y+=(e.clientX-dr.x)*.01;obj.rotation.x=Math.max(-1.5,Math.min(1.5,obj.rotation.x+(e.clientY-dr.y)*.01));dr={x:e.clientX,y:e.clientY};}});
+  c.addEventListener('pointerup',()=>dr=null);
+  c.addEventListener('wheel',e=>{e.preventDefault();cam.position.z=Math.min(9,Math.max(2.5,cam.position.z+e.deltaY*.005));},{passive:false});}
+ function show(item){if(!R)return;if(obj)sc.remove(obj);const o=buildPart(item);
+  const b=new THREE.Box3().setFromObject(o),s=new THREE.Vector3();b.getSize(s);o.scale.setScalar(2.6/Math.max(s.x,s.y,s.z));
+  const c=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());o.position.sub(c);obj=new THREE.Group();obj.add(o);sc.add(obj);}
+ function loop(){if(!run)return;requestAnimationFrame(loop);const r=cv.getBoundingClientRect();
+  if(r.width&&cv.width!==Math.round(r.width*R.getPixelRatio())){R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+  if(obj&&!dr)obj.rotation.y+=.008;R.render(sc,cam);}
+ return {init,show,start(){if(!run){run=true;loop();}},stop(){run=false;}};})();
+
+</script><script>
+'use strict';
+// Логика сборки: взять деталь, перетащить, проверить совместимость, установить или вернуть.
+const Assembly=(()=>{
+ const inst={},cables={atx24:false,eps:false}; // inst: slotId -> деталь
+ let strict=false,auto=false,ui={};
+ const dist=(p,s)=>Scene3D.dist(p,s.pos);
+ function dropCables(){Object.keys(cables).forEach(k=>{cables[k]=false;Scene3D.cable(k,false);});}
+ function addToBench(item){
+  const same=Scene3D.parts().filter(p=>p.userData.item.cat===item.cat).length;
+  if(same>=(item.cat==='ram'?4:1))return ui.say('warn',`В лаборатории уже есть деталь категории «${Compat.name(item.cat)}». Дважды щёлкните по ней, чтобы убрать.`);
+  const np=Scene3D.add(item);if(auto)return autoInstall(np);ui.say('ok',`«${item.name}» на столе. Нажмите на неё или перетащите на подсвеченное место.`);ui.refresh();
+ }
+ function onDrop(p){
+  const item=p.userData.item;
+  const near=l=>l.map(s=>({s,d:dist(p,s)})).filter(x=>x.d<2).sort((a,b)=>a.d-b.d)[0];
+  const own=near(SLOTS.filter(s=>s.type===item.cat&&!inst[s.id]));
+  if(!own){const o=near(SLOTS);if(o)ui.say('err',`«${item.name}» сюда не ставится: это ${o.s.label.toLowerCase()}. Ищите подсвеченное место.`),Scene3D.flash(p);Scene3D.layoutBench();return;}
+  place(p,own.s);
+ }
+ // Проверка совместимости и установка детали в выбранное место (общая для перетаскивания и клика).
+ function place(p,s){
+  const item=p.userData.item,r=Compat.check(item,inst,strict);
+  if(!r.ok){ui.say('err',r.msg);Scene3D.flash(p);Scene3D.layoutBench();return;}
+  Scene3D.snap(p,s);inst[s.id]=item;
+  const pw=Compat.power(inst),weak=item.cat==='psu'&&!pw.ok;
+  ui.say(weak?'warn':'ok',weak?`${r.msg} Но мощности не хватит: нужно от ${pw.need} Вт, а блок даёт ${pw.have} Вт.`:r.msg);
+  ui.refresh();
+ }
+ // Клик по детали на столе — она сама встаёт в свободное подходящее место.
+ function autoInstall(p){
+  const s=SLOTS.find(x=>x.type===p.userData.item.cat&&!inst[x.id]);
+  if(!s)return ui.say('warn',`Нет свободного места для «${p.userData.item.name}».`);
+  place(p,s);
+ }
+ function onRemove(p){
+  const item=p.userData.item,sid=p.userData.slotId;
+  if(!sid){Scene3D.remove(p);ui.refresh();return;}
+  const users=Object.entries(Compat.DEPS).filter(([c,d])=>d.includes(item.cat)&&Compat.get(inst,c).length).map(([c])=>Compat.name(c));
+  if(item.cat==='paste'&&Compat.get(inst,'cooler').some(k=>!k.tech.pre))users.push('система охлаждения');
+  if(users.length)return ui.say('err',`Нельзя снять «${item.name}»: сначала снимите ${users.join(', ').toLowerCase()}.`);
+  delete inst[sid];Scene3D.unsnap(p);if(item.cat==='motherboard'||item.cat==='psu')dropCables();
+  ui.say('warn',`«${item.name}» снята и лежит на столе.`);ui.refresh();
+ }
+ // Лаборатория платы: выбрать плату сразу (заменяет текущую, если на ней ничего нет).
+ function chooseBoard(item){
+  const cur=Scene3D.parts().find(p=>p.userData.slotId==='motherboard');
+  if(cur){if(cur.userData.item===item)return;onRemove(cur);if(inst.motherboard)return;Scene3D.remove(cur);}
+  const p=Scene3D.add(item),r=Compat.check(item,inst,false);
+  if(!r.ok){Scene3D.remove(p);return ui.say('err',r.msg);}
+  Scene3D.snap(p,SLOTS[0]);inst.motherboard=item;ui.say('ok',`Плата «${item.name}» установлена в корпус. Нажмите на жёлтые точки, чтобы изучить элементы.`);ui.refresh();
+ }
+ function toggleCable(id){
+  if(!inst.motherboard||!inst.psu)return ui.say('warn','Сначала установите материнскую плату и блок питания.');
+  cables[id]=!cables[id];Scene3D.cable(id,cables[id]);
+  ui.say('ok',cables[id]?(id==='atx24'?'ATX 24-pin подключён: плата получила основное питание.':'EPS 8-pin подключён: процессор получит питание через VRM.'):'Кабель отключён.');ui.refresh();
+ }
+ function connectPower(){
+  if(!inst.motherboard||!inst.psu)return ui.say('warn','Сначала установите материнскую плату и блок питания.');
+  const todo=Object.keys(cables).filter(k=>!cables[k]);
+  if(!todo.length)return ui.say('ok','Все кабели питания уже подключены.');
+  todo.forEach(k=>{cables[k]=true;Scene3D.cable(k,true);});
+  ui.say('ok','Подключены ATX 24-pin и EPS 8-pin: плата и процессор получат питание.');ui.refresh();
+ }
+ function clear(){Scene3D.parts().slice().forEach(p=>Scene3D.remove(p));Object.keys(inst).forEach(k=>delete inst[k]);dropCables();ui.say('ok','Лаборатория очищена.');ui.refresh();}
+ return {inst,cables,addToBench,onDrop,autoInstall,setAuto:v=>{auto=v;},onRemove,chooseBoard,toggleCable,connectPower,clear,setUI:u=>ui=u,setStrict:v=>{strict=v;},isDone:c=>Compat.get(inst,c).length>0||(c==='paste'&&Compat.get(inst,'cooler').some(k=>k.tech.pre))};
+})();
+
+</script><script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let curCat=CATEGORIES[0].id,curItem=null,built=false,gl=true,prevInit=false,selF=null;
+
+function show(v){
+ const real=(v==='lab'||v==='learn')?'build':v;document.body.dataset.mode=v;
+ $$('.view').forEach(e=>e.classList.toggle('on',e.id===real));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+ if(real==='build'){if(!built)initBuild();if(gl){Scene3D.lab(v==='lab');Scene3D.start();}}else if(gl&&built)Scene3D.stop();
+ if(v==='quiz')Quiz.render();
+ if(real==='catalog'){if(!prevInit){if(typeof THREE!=='undefined')Preview.init($('#prevCanvas'));prevInit=true;renderCatalog();}if(typeof THREE!=='undefined')Preview.start();}else Preview.stop();
+}
+$$('[data-view],[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.view||b.dataset.go));
+
+// ---- Описание детали и окна ----
+function detailHTML(it,lab){const c=CATEGORIES.find(x=>x.id===it.cat);
+ return `<h2>${it.name}</h2>${lab&&it.cat==='motherboard'?'<button class="btn main" id="openlab">Открыть в лаборатории платы</button>':''}${USE[it.id]?`<h4>Для чего эта модель</h4><p>${USE[it.id]}</p>`:''}<h4>Назначение детали</h4><p>${c.purpose}</p><h4>Характеристики и что они значат</h4><table>${Object.entries(it.specs).map(([k,v])=>`<tr><td>${k}</td><td><b>${v}</b></td></tr>${GLOSS[k]?`<tr class="ex"><td colspan="2">${GLOSS[k]}</td></tr>`:''}`).join('')}</table><p class="note">${NOTE}</p><h4>Принцип работы</h4><p>${c.principle}</p><h4>Взаимодействует с</h4><p>${c.links}</p>`;}
+const HELP='<h2>Как пользоваться</h2><h4>Управление</h4><p>Тяните за пустое место — вращение; колесо мыши или кнопки ＋ / − — масштаб; кнопка ⟲ — сбросить вид. На телефоне: один палец — вращение, два пальца — масштаб. Клавиши: стрелки — вращение, + и − — масштаб, R — сброс вида.</p><h4>Сборка</h4><p>Нажмите деталь в «Складе» — она появится на столе справа. Нажмите на неё — она встанет сама, если подходит, — или перетащите к подсвеченному месту. Двойной щелчок по детали — снять. Красные детали на складе не подходят к текущей сборке (наведите, чтобы узнать причину). Значок ⓘ — описание детали и смысл её цифр.</p><h4>Лаборатория платы</h4><p>Нажимайте жёлтые точки на плате, чтобы узнать назначение элементов. Кабели питания подключаются там же или одной кнопкой «⚡ Подключить питание» в правой панели.</p><h4>Запуск</h4><p>Когда всё собрано, нажмите «Включить компьютер». «Следующий шаг» в панели подскажет, что делать дальше.</p>';
+function openModal(h){$('#mbody').innerHTML=h;$('#modal').hidden=false;}
+function closeModal(){$('#modal').hidden=true;}
+function markStock(){const I=Assembly.inst;$$('#stock [data-id]').forEach(b=>{const it=COMPONENTS.find(i=>i.id===b.dataset.id),miss=(Compat.DEPS[it.cat]||[]).some(c=>!Compat.get(I,c).length);
+ const r=miss?{ok:true}:Compat.check(it,I,false);b.classList.toggle('bad',!r.ok);b.title=r.ok?'Нажмите, чтобы положить на стол':'Не подходит к текущей сборке: '+r.msg;});}
+
+// ---- Изучение комплектующих ----
+function renderCatalog(){
+ $('#cats').innerHTML='';CATEGORIES.forEach(c=>{const b=document.createElement('button');b.textContent=`${c.name} (${c.en})`;b.className=c.id===curCat?'on':'';
+  b.onclick=()=>{curCat=c.id;curItem=null;renderCatalog();};$('#cats').append(b);});
+ const items=COMPONENTS.filter(i=>i.cat===curCat);if(!curItem||curItem.cat!==curCat)curItem=items[0];
+ $('#items').innerHTML='';items.forEach(i=>{const b=document.createElement('button');b.textContent=i.name;b.className=i===curItem?'on':'';b.onclick=()=>{curItem=i;renderCatalog();};$('#items').append(b);});
+ const c=CATEGORIES.find(x=>x.id===curCat);Preview.show(curItem);
+ $('#detail').innerHTML=detailHTML(curItem,true);
+ const ol=$('#openlab');if(ol)ol.onclick=()=>{const it=curItem;show('lab');if(gl)Assembly.chooseBoard(it);};
+}
+
+// ---- Сборка и лаборатория платы ----
+let toastT;
+function say(level,text){
+ const t=$('#toast');t.textContent=text;t.className='show '+(level==='err'?'err':level==='warn'?'warn':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',5500);
+ const p=document.createElement('p');p.className={err:'e',warn:'w',ok:'o'}[level];p.textContent=text;$('#log').prepend(p);
+}
+function refresh(){
+ $$('#steps li').forEach(li=>li.classList.toggle('done',Assembly.isDone(li.dataset.c)));
+ const w=Compat.power(Assembly.inst);
+ $('#power').className=w.ok?'':'bad';
+ $('#power').innerHTML=`Нагрузка ≈ ${w.load} Вт · нужен БП от ${w.need} Вт${w.psu?` · установлен ${w.have} Вт`:''}<i><b style="width:${w.psu?Math.min(100,w.need/w.have*100):0}%"></b></i>${w.psu?(w.ok?'Мощности достаточно.':'Мощности не хватает — выберите блок мощнее.'):'Блок питания не установлен.'}`;
+ Scene3D.setBoard(Assembly.inst.motherboard||null);renderLab();Learn.update();markStock();
+}
+function selectFeature(id){selF=id;Scene3D.selectHot(id);renderLab();}
+function renderLab(){
+ const f=FEATURES.find(x=>x.id===selF),mb=Assembly.inst.motherboard;
+ $$('#feats button').forEach(b=>b.classList.toggle('on',b.dataset.f===selF));$$('#boards button').forEach(b=>b.classList.toggle('on',!!mb&&b.dataset.id===mb.id));
+ let h=mb?`<b>${mb.name}</b><br>Нажмите на жёлтую точку на плате или на элемент в списке.`:'Выберите плату, чтобы открыть её в лаборатории.';
+ if(f){h+=`<h4>${f.name}</h4><p>${f.txt}</p>`;if(f.id==='atx24'||f.id==='eps')h+=`<button id="cab">${Assembly.cables[f.id]?'Отключить кабель':'Подключить кабель от БП'}</button>`;}
+ $('#finfo').innerHTML=h;const c=$('#cab');if(c)c.onclick=()=>Assembly.toggleCable(f.id);
+}
+function initBuild(){
+ built=true;
+ try{Scene3D.init($('#mainCanvas'),{
+  onHover:(item,x,y,inst)=>{const t=$('#tip');if(!item){t.style.display='none';return;}const r=$('.stage').getBoundingClientRect();
+   t.style.display='block';t.style.left=x-r.left+14+'px';t.style.top=y-r.top+14+'px';t.textContent=`${item.name} — ${CATEGORIES.find(c=>c.id===item.cat).purpose}${inst?' (двойной щелчок — снять)':''}`;},
+  onDrop:Assembly.onDrop,onClick:Assembly.autoInstall,onRemove:Assembly.onRemove,onHotspot:selectFeature,onPick:()=>{$('#tip').style.display='none';}});
+ }catch(e){gl=false;$('#toast').textContent=typeof THREE==='undefined'?'Не загрузилась библиотека 3D (Three.js). Нужен интернет. Откройте страницу в Chrome или Safari, а не во встроенном просмотрщике файлов.':'WebGL не запустился. Включите WebGL и аппаратное ускорение в настройках браузера или попробуйте Chrome.';$('#toast').className='show err';return;}
+ Assembly.setUI({say,refresh});
+ $('#stock').innerHTML=CATEGORIES.filter(c=>c.id!=='case'&&c.id!=='cable').map(c=>`<details${c.id==='motherboard'?' open':''}><summary>${c.name}</summary>${COMPONENTS.filter(i=>i.cat===c.id).map(i=>`<div class="st"><button data-id="${i.id}">${i.name}</button><button class="i" data-i="${i.id}" title="Что это и что значат цифры">ⓘ</button></div>`).join('')}</details>`).join('');
+ $$('#stock [data-id]').forEach(b=>b.onclick=()=>Assembly.addToBench(COMPONENTS.find(i=>i.id===b.dataset.id)));
+ $$('#stock [data-i]').forEach(b=>b.onclick=()=>openModal(detailHTML(COMPONENTS.find(i=>i.id===b.dataset.i),false)));
+ $('#boards').innerHTML=COMPONENTS.filter(i=>i.cat==='motherboard').map(i=>`<button data-id="${i.id}"><b>${i.name}</b><small>${i.specs['Сокет']} · ${i.specs['Форм-фактор']} · ${i.tech.ram}</small></button>`).join('');
+ $$('#boards button').forEach(b=>b.onclick=()=>Assembly.chooseBoard(COMPONENTS.find(i=>i.id===b.dataset.id)));
+ $('#feats').innerHTML=FEATURES.map(f=>`<button data-f="${f.id}">${f.name}</button>`).join('');
+ $$('#feats button').forEach(b=>b.onclick=()=>selectFeature(b.dataset.f));
+ $('#steps').innerHTML=Compat.ORDER.map(c=>`<li data-c="${c}">${Compat.name(c)}</li>`).join('');
+ $('#strict').onchange=e=>{Assembly.setStrict(e.target.checked);say('ok',e.target.checked?'Режим по порядку: ставьте детали в порядке списка.':'Свободная сборка включена.');};
+ $('#zin').onclick=()=>Scene3D.zoom(.85);$('#zout').onclick=()=>Scene3D.zoom(1.15);$('#rst').onclick=()=>Scene3D.reset();
+ $('#clear').onclick=Assembly.clear;$('#auto').onchange=e=>Assembly.setAuto(e.target.checked);$('#conn').onclick=Assembly.connectPower;
+ say('ok','Выберите деталь на складе справа и перетащите её в корпус. Вращение — перетаскивание фона, масштаб — колесо.');refresh();
+}
+$('#helpbtn').onclick=()=>openModal(HELP);$('#mclose').onclick=closeModal;$('#modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();$('#post').hidden=true;}});
+
+</script><script>
+'use strict';
+// Запуск компьютера (POST/BIOS), пошаговое обучение и тестирование.
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const pickC=cat=>{const l=COMPONENTS.filter(i=>i.cat===cat);return l[Math.floor(Math.random()*l.length)];};
+
+const PowerOn={ok:false,timers:[],
+ // Реальная проверка состояния сборки: комплектность, кабели, мощность и повторная проверка совместимости.
+ diag(){
+  const I=Assembly.inst,e=[],has=c=>Compat.get(I,c)[0],cpu=has('cpu'),gpu=has('gpu');
+  const need=(v,p,f)=>{if(!v)e.push([p,f]);};
+  need(I.motherboard,'Нет материнской платы','Установите плату в корпус.');
+  need(cpu,'Нет процессора','Установите процессор в сокет платы.');
+  need(has('cooler'),'Нет системы охлаждения','Без кулера процессор перегреется и выключится. Установите кулер на процессор.');
+  {const cl=has('cooler');if(cl&&!cl.tech.pre&&!has('paste'))e.push(['Не нанесена термопаста','Снимите кулер, нанесите термопасту на процессор и установите кулер снова.']);}
+  need(has('ram'),'Нет оперативной памяти','Установите хотя бы один модуль в слот DIMM.');
+  need(I.psu,'Нет блока питания','Установите блок питания в нижний отсек корпуса.');
+  if(I.motherboard&&I.psu){
+   if(!Assembly.cables.atx24)e.push(['Не подключён кабель ATX 24-pin','Нажмите «⚡ Подключить питание» в правой панели.']);
+   if(!Assembly.cables.eps)e.push(['Не подключён кабель EPS 8-pin','Нажмите «⚡ Подключить питание» в правой панели.']);}
+  if(cpu&&!gpu&&!cpu.tech.igpu)e.push(['Нет видеовыхода',`У ${cpu.name} нет встроенной графики. Установите видеокарту.`]);
+  const pw=Compat.power(I);if(pw.psu&&!pw.ok)e.push([`Блоку питания не хватает мощности (${pw.have} Вт, нужно от ${pw.need} Вт)`,'Установите блок питания мощнее.']);
+  Object.entries(I).forEach(([s,it])=>{const r=Object.assign({},I);delete r[s];const c=Compat.check(it,r,false);if(!c.ok)e.push(['Несовместимость: '+it.name,c.msg]);});
+  return e;
+ },
+ lines(e){
+  const I=Assembly.inst,g=c=>Compat.get(I,c);
+  if(e.length)return ['Virtual PC Lab — запуск невозможен','',`Найдено проблем: ${e.length}`,'',...e.map(([p,f],i)=>`${i+1}. ${p}\n   Как исправить: ${f}`)];
+  const ram=g('ram'),st=g('storage')[0],gpu=g('gpu')[0],p=Compat.power(I);
+  const l=['Virtual PC Lab BIOS v1.0 — POST','',`Материнская плата: ${I.motherboard.name}`,`Процессор: ${g('cpu')[0].name}`,`Охлаждение: ${g('cooler')[0].name}`,`Память: ${ram.length*16} ГБ ${ram[0].tech.ram} — тест пройден`,
+   `Видео: ${gpu?gpu.name:'встроенная графика процессора'}`,`Накопитель: ${st?st.name:'не найден'}`,`Питание: ${I.psu.name}, нагрузка ≈ ${p.load} Вт`,'','[БИП] POST завершён успешно',''];
+  return l.concat(st?['Загрузка операционной системы...','Система загружена. Компьютер собран верно!']:['Нет загрузочного устройства. Установите M.2 SSD и повторите запуск.']);
+ },
+ run(){
+  const e=PowerOn.diag(),L=PowerOn.lines(e),box=$('#post'),log=$('#postlog');
+  PowerOn.timers.forEach(clearTimeout);box.hidden=false;box.className=e.length?'bad':'';log.textContent='';
+  L.forEach((s,i)=>PowerOn.timers.push(setTimeout(()=>{log.textContent+=s+'\n';},i*(e.length?120:380))));
+  PowerOn.ok=!e.length&&Compat.get(Assembly.inst,'storage').length>0;Learn.update();
+ }};
+
+const LESSONS=[
+ {t:'Установите материнскую плату',h:'Перетащите плату со склада в корпус или выберите её в «Лаборатории платы».',w:'Плата — основа компьютера: к ней подключаются все остальные детали.',d:()=>Assembly.isDone('motherboard')},
+ {t:'Установите процессор в сокет',h:'Процессор должен совпадать с сокетом платы (AM4, AM5 или LGA1700).',w:'Процессор выполняет все вычисления; неподходящий сокет физически не позволит его установить.',d:()=>Assembly.isDone('cpu')},
+ {t:'Нанесите термопасту на процессор',h:'Возьмите термопасту на складе и поставьте на крышку процессора. Если у кулера паста уже нанесена (Wraith, Intel, Arctic), шаг засчитается сам.',w:'Паста заполняет зазоры между процессором и кулером: без неё тепло отводится заметно хуже.',d:()=>Assembly.isDone('paste')},
+ {t:'Установите систему охлаждения',h:'Кулер крепится поверх процессора; выберите тот, что рассчитан на его TDP.',w:'Без охлаждения процессор быстро перегреется и выключится.',d:()=>Assembly.isDone('cooler')},
+ {t:'Найдите слот DIMM и установите оперативную память',h:'Тип памяти (DDR4/DDR5) должен совпадать с платой.',w:'Оперативная память хранит данные работающих программ; без неё компьютер не пройдёт POST.',d:()=>Assembly.isDone('ram')},
+ {t:'Установите M.2 SSD',h:'Разъём M.2 находится под сокетом процессора.',w:'На накопителе хранятся система и файлы; NVMe SSD быстрее обычных дисков.',d:()=>Assembly.isDone('storage')},
+ {t:'Установите видеокарту',h:'Видеокарта вставляется в верхний слот PCIe x16.',w:'Видеокарта выводит изображение; у процессоров без встроенной графики без неё нет картинки.',d:()=>Assembly.isDone('gpu')},
+ {t:'Выберите подходящий блок питания',h:'Ориентируйтесь на индикатор мощности в панели справа.',w:'Блок питания должен покрывать пиковую нагрузку процессора и видеокарты с запасом.',d:()=>{const p=Compat.power(Assembly.inst);return p.psu&&p.ok;}},
+ {t:'Подключите питание материнской платы (ATX 24-pin)',h:'Нажмите «⚡ Подключить питание» в правой панели (или по одному в «Лаборатории платы»).',w:'Через 24-pin плата получает основное питание.',d:()=>Assembly.cables.atx24},
+ {t:'Подключите питание процессора (EPS 8-pin)',h:'Его подключает та же кнопка «⚡ Подключить питание».',w:'Процессор питается отдельной линией +12 В через VRM.',d:()=>Assembly.cables.eps},
+ {t:'Включите компьютер',h:'Нажмите «Включить компьютер» в панели справа.',w:'POST проверяет оборудование перед запуском системы.',d:()=>PowerOn.ok}];
+const Learn={prev:null,update(){
+ const d=LESSONS.map(l=>!!l.d()),cur=d.indexOf(false);
+ if(Learn.prev)d.forEach((v,i)=>{if(v&&!Learn.prev[i])say('ok',`Задание выполнено: ${LESSONS[i].t}. Почему это важно: ${LESSONS[i].w}`);});
+ Learn.prev=d;const nx=$('#next');if(nx)nx.innerHTML=cur<0?'Все шаги выполнены — проверьте себя в «Тесте».':`<b>Следующий шаг:</b> ${LESSONS[cur].t}`;const el=$('#lesson');if(!el)return;
+ el.innerHTML=`<ol class="lessons">${LESSONS.map((l,i)=>`<li class="${d[i]?'done':i===cur?'cur':''}">${l.t}</li>`).join('')}</ol>`+(cur<0?'<p><b>Все задания выполнены!</b> Проверьте себя в разделе «Тест».</p>':`<p><b>Сейчас:</b> ${LESSONS[cur].t}<br><i>${LESSONS[cur].h}</i></p>`);
+}};
+
+const MCQ=[
+ ['Какой компонент выполняет вычисления — «мозг» компьютера?',['Процессор','Блок питания','Корпус','Кулер'],0,'Процессор выполняет программные инструкции.'],
+ ['Что хранит настройки BIOS при выключенном компьютере?',['Батарейка CMOS','Видеокарта','Кулер','Чипсет'],0,'Литиевый элемент CR2032 питает часы и память настроек.'],
+ ['Какой разъём подаёт питание на процессор?',['EPS 8-pin','ATX 24-pin','SATA','HDMI'],0,'EPS 8-pin (4+4) — отдельная линия +12 В для процессора.'],
+ ['В какой слот устанавливают видеокарту?',['PCIe x16','DIMM','M.2','SATA'],0,'Видеокарте нужен самый широкий слот PCI Express x16.'],
+ ['Что делает VRM на материнской плате?',['Преобразует 12 В в напряжение процессора','Хранит BIOS','Охлаждает видеокарту','Подключает мышь'],0,'VRM понижает напряжение до уровня, нужного процессору.'],
+ ['Почему NVMe SSD быстрее жёсткого диска?',['Работает по PCIe без движущихся частей','Имеет больше вентиляторов','Питается от батарейки','Подключается к ОЗУ'],0,'Флеш-память и шина PCIe дают высокую скорость.'],
+ ['Можно ли поставить модуль DDR4 в слот DDR5?',['Нет, разные ключи и протокол','Да, если чуть надавить','Да, с адаптером','Только в режиме BIOS'],0,'Вырез-ключ расположен по-разному, а электрически модули несовместимы.'],
+ ['Для чего нужна термопаста?',['Улучшает передачу тепла от процессора к кулеру','Приклеивает процессор','Охлаждает память','Защищает от пыли'],0,'Паста заполняет микронеровности между крышкой процессора и основанием кулера.']];
+const Quiz={qs:[],i:0,score:0,
+ make(){const qs=MCQ.map(([q,o,c,x])=>{const s=shuf(o);return {q,o:s,c:s.indexOf(o[c]),x};});
+  for(let k=0;k<4;k++)qs.push(Quiz.compat());qs.push(Quiz.power(),Quiz.power());return qs;},
+ // Вопросы на совместимость строятся тем же кодом Compat.check, что и сборка.
+ compat(){const t=Math.floor(Math.random()*3);let a,b,r,q;
+  if(t===0){a=pickC('cpu');b=pickC('motherboard');r=Compat.check(a,{motherboard:b},false);q=`Совместимы ли процессор ${a.name} и плата ${b.name}?`;}
+  else if(t===1){a=pickC('ram');b=pickC('motherboard');r=Compat.check(a,{motherboard:b},false);q=`Подойдёт ли память ${a.name} к плате ${b.name}?`;}
+  else{a=pickC('cooler');b=pickC('cpu');const m=COMPONENTS.find(i=>i.cat==='motherboard'&&i.tech.socket===b.tech.socket);r=Compat.check(a,{motherboard:m,cpu:b},false);q=`Подойдёт ли кулер ${a.name} к процессору ${b.name} (плата ${m.name})?`;}
+  return {q,o:['Да, совместимы','Нет, не совместимы'],c:r.ok?0:1,x:r.ok?'Сокет, тип памяти и мощность охлаждения совпадают.':r.msg,k:1};},
+ power(){const c=pickC('cpu'),g=pickC('gpu'),p=Compat.power({a:c,b:g}),n=p.need,o=shuf([n,n-150,n+250]);
+  return {q:`Минимальный блок питания для ${c.name} + ${g.name}? Формула: (пик CPU + GPU + 100 Вт) × 1,2, но не меньше рекомендации производителя видеокарты.`,o:o.map(v=>v+' Вт'),c:o.indexOf(n),
+   x:`Пик CPU ${c.tech.maxp} Вт + GPU ${g.tech.tdp} Вт + 100 Вт = ${p.load} Вт; с запасом ${Math.round(p.load*1.2)} Вт; рекомендация для видеокарты ${g.tech.psuRec} Вт. Итого ${n} Вт.`,k:2};},
+ render(){
+  const b=$('#quizbox');if(!Quiz.qs.length){Quiz.qs=Quiz.make();Quiz.i=0;Quiz.score=0;}
+  if(Quiz.i>=Quiz.qs.length){const pc=Math.round(Quiz.score/Quiz.qs.length*100),g=pc>=90?'5 — отлично':pc>=75?'4 — хорошо':pc>=50?'3 — удовлетворительно':'2 — повторите материал';
+   b.innerHTML=`<h2>Результат: ${Quiz.score} из ${Quiz.qs.length} (${pc}%)</h2><p>Оценка: <b>${g}</b></p><button class="btn main" id="qre">Пройти заново</button>`;
+   $('#qre').onclick=()=>{Quiz.qs=[];Quiz.render();};return;}
+  const q=Quiz.qs[Quiz.i],kind=['Знания о комплектующих','Задание на совместимость','Практика: расчёт мощности'][q.k||0];let done=false;
+  b.innerHTML=`<small>${kind} · вопрос ${Quiz.i+1} из ${Quiz.qs.length} · баллы: ${Quiz.score}</small><h3>${q.q}</h3><div id="qo">${q.o.map((o,k)=>`<button data-k="${k}">${o}</button>`).join('')}</div><div id="qx"></div>`;
+  $$('#qo button').forEach(bt=>bt.onclick=()=>{if(done)return;done=true;const k=+bt.dataset.k;if(k===q.c)Quiz.score++;
+   $$('#qo button').forEach((x,j)=>x.className=j===q.c?'right':j===k?'wrong':'');
+   $('#qx').innerHTML=`<p><b>${k===q.c?'Верно!':'Неверно.'}</b> ${q.x}</p><button class="btn main" id="qn">Далее</button>`;$('#qn').onclick=()=>{Quiz.i++;Quiz.render();};});
+ }};
+$('#power-on').onclick=PowerOn.run;$('#postclose').onclick=()=>{$('#post').hidden=true;};
+
+</script>
+</body></html>
